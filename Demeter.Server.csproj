@@ -9,14 +9,6 @@
   </PropertyGroup>
 
     <ItemGroup>
-      <Compile Include=".secrets\DbKeys.cs" />
-    </ItemGroup>
-
-    <ItemGroup>
-      <Content Include=".secrets\secrets.json" />
-    </ItemGroup>
-
-    <ItemGroup>
       <PackageReference Include="DotNetEnv" Version="3.2.0" />
       <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.*" />
       <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.*">

@@ -22,5 +22,20 @@ namespace Demeter.Server.Endpoints
             .RequireAuthorization();
         }
 
+        public static void MapLogoutAllEndpoint(this IEndpointRouteBuilder app)
+        {
+            app.MapPost("/logoutall", async (SignInManager<IdentityUser> signInManager,
+                [FromBody] object empty) =>
+                        {
+                            if (empty != null)
+                            {
+                                await signInManager.SignOutAsync();
+                                return Results.Ok();
+                            }
+                            return Results.Unauthorized();
+                        })
+            .RequireAuthorization();
+        }
+
     }
 }
