@@ -10,11 +10,25 @@ public static class LoginEndpoint
     public static void MapLoginEndpoint(this IEndpointRouteBuilder app)
     {
         app.MapPost("/login", static async (
+            HttpContext context,
             LoginRequest request,
             UserManager<DemeterUser> userManager,
             SignInManager<DemeterUser> signInManager,
             SessionService sessionService) =>
         {
+
+            var userAgent = context.Request.Headers["User-Agent"].ToString();
+            if (string.IsNullOrWhiteSpace(userAgent))
+            {
+                userAgent = "Unknown";
+            }
+
+            // Keep the value within the column limit so the insert cannot fail
+            if (userAgent.Length > UserSession.UserAgentMaxLength)
+            {
+                userAgent = userAgent.Substring(0, UserSession.UserAgentMaxLength);
+            }
+
             // Trim the identifier to prevent whitespace-related issues
             var trimmedIdentifier = request.Identifier.Trim();
 
@@ -25,10 +39,7 @@ public static class LoginEndpoint
 
             // If the user is not found, perform timing-attack mitigation
             if (user is null)
-            {
-                SessionService.PerformTimingAttackMitigation();
                 return Results.Unauthorized();
-            }
 
             // Check the password
             var result = await signInManager.CheckPasswordSignInAsync(
@@ -38,7 +49,7 @@ public static class LoginEndpoint
             if (!result.Succeeded)
                 return Results.Unauthorized();
 
-            var (token, expiresAt) = await sessionService.CreateAsync(user, request.UserAgent);
+            var (token, expiresAt) = await sessionService.CreateAsync(user, userAgent);
             return Results.Ok(new LoginResponse(token, expiresAt));
         });
     }

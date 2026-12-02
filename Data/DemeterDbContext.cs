@@ -11,5 +11,23 @@ namespace Demeter.Server.Data
         { }
 
         public DbSet<UserSession> UserSessions { get; set; } = null!;
+
+        protected override void OnModelCreating(ModelBuilder builder)
+        {
+            base.OnModelCreating(builder);
+
+            builder.Entity<UserSession>(entity =>
+            {
+                entity.HasIndex(e => e.HashedToken).IsUnique();
+                entity.HasIndex(e => e.UserId);
+                entity.Property(e => e.UserAgent).HasMaxLength(UserSession.UserAgentMaxLength);
+                entity.HasIndex(e => e.ExpiresAt);
+            });
+
+            builder.Entity<DemeterUser>(entity =>
+            {
+                entity.HasIndex(e => e.NormalizedEmail).IsUnique();
+            });
+        }
     }
 }

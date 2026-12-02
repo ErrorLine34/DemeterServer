@@ -5,6 +5,9 @@ namespace Demeter.Server.Models
 {
     public class UserSession
     {
+        // Single source of truth for the stored user-agent length
+        public const int UserAgentMaxLength = 256;
+
         [Key]
         public Guid Id { get; set; }
 
