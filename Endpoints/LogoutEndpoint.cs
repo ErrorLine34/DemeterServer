@@ -1,41 +1,59 @@
-﻿using Demeter.Server.Models;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc;
+﻿using Demeter.Server.Auth;
+using Demeter.Server.Services;
+using System.Security.Claims;
 
 namespace Demeter.Server.Endpoints
 {
-    public static class Logout
+    public static class LogoutEndpoints
     {
-
         public static void MapLogoutEndpoints(this IEndpointRouteBuilder app)
         {
-            app.MapPost("/logout", async (SignInManager<IdentityUser> signInManager,
-                [FromBody] object empty) =>
-                        {
-                            if (empty != null)
-                            {
-                                await signInManager.SignOutAsync();
-                                return Results.Ok();
-                            }
-                            return Results.Unauthorized();
-                        })
-            .RequireAuthorization();
+            app.MapPost("/logout", LogoutThisDevice).RequireAuthorization();
+            app.MapPost("/logout-all", LogoutEverywhere).RequireAuthorization();
         }
 
-        public static void MapLogoutAllEndpoint(this IEndpointRouteBuilder app)
+        // Ends only the session this request is using.
+        private static async Task<IResult> LogoutThisDevice(
+            ClaimsPrincipal principal,
+            SessionService sessions,
+            ILogger<SessionService> logger)
         {
-            app.MapPost("/logoutall", async (SignInManager<IdentityUser> signInManager,
-                [FromBody] object empty) =>
-                        {
-                            if (empty != null)
-                            {
-                                await signInManager.SignOutAsync();
-                                return Results.Ok();
-                            }
-                            return Results.Unauthorized();
-                        })
-            .RequireAuthorization();
+            var userId = principal.GetUserId();
+            var sessionId = principal.GetSessionId();
+
+            if (userId is null || sessionId is null)
+            {
+                // The auth handler always sets both claims, so this means a bug, not a user mistake.
+                logger.LogError("Logout called without user id or session id claims.");
+                return Results.Problem("Session information is missing.", statusCode: 500);
+            }
+
+            var revoked = await sessions.RevokeAsync(sessionId.Value, userId);
+
+            if (!revoked)
+                logger.LogWarning("Logout: session {SessionId} was already revoked or not found.", sessionId);
+
+            return Results.NoContent();
         }
 
+        // Ends every session the user has, on all devices.
+        private static async Task<IResult> LogoutEverywhere(
+            ClaimsPrincipal principal,
+            SessionService sessions,
+            ILogger<SessionService> logger)
+        {
+            var userId = principal.GetUserId();
+
+            if (userId is null)
+            {
+                logger.LogError("Logout-all called without a user id claim.");
+                return Results.Problem("Session information is missing.", statusCode: 500);
+            }
+
+            var count = await sessions.RevokeAllAsync(userId);
+            logger.LogInformation("Logout-all: revoked {Count} sessions for user {UserId}.", count, userId);
+
+            return Results.NoContent();
+        }
     }
 }

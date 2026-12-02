@@ -1,9 +1,13 @@
-﻿using Demeter.Server.Data;
+﻿using Demeter.Server.Auth;
+using Demeter.Server.Data;
 using Demeter.Server.Endpoints;
 using Demeter.Server.Models;
 using Demeter.Server.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +21,10 @@ builder.Services.AddDbContext<DemeterDbContext>(options =>
 builder.Services.AddValidation();
 builder.Services.AddAuthorization();
 
+builder.Services.AddAuthentication(SessionAuthenticationHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(
+        SessionAuthenticationHandler.SchemeName, null);
+
 builder.Services.AddIdentityCore<DemeterUser>(options =>
 {
     options.SignIn.RequireConfirmedAccount = false;
@@ -26,23 +34,41 @@ builder.Services.AddIdentityCore<DemeterUser>(options =>
     options.Password.RequireUppercase = true;
     options.Password.RequiredLength = 8;
     options.User.RequireUniqueEmail = true;
+    options.Lockout.MaxFailedAccessAttempts = 5;
     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
 })
     .AddEntityFrameworkStores<DemeterDbContext>()
     .AddSignInManager();
+
+// Rate limiter for login and register
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    // One policy for the endpoints that take credentials.
+    options.AddPolicy("auth", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+});
 
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddSingleton(TimeProvider.System);
 
 var app = builder.Build();
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapWeatherEndpoints();
 app.MapLoginEndpoint();
 app.MapRegisterEndpoint();
-app.MapLogoutAllEndpoint();
 app.MapLogoutEndpoints();
 app.MapUserEndpoints();
 

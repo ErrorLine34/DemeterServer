@@ -2,11 +2,13 @@
 using Demeter.Server.Models;
 using Demeter.Server.Services;
 using Microsoft.AspNetCore.Identity;
+using static Demeter.Server.Contracts.ApiResults;
 
 namespace Demeter.Server.Endpoints;
 
 public static class LoginEndpoint
 {
+
     public static void MapLoginEndpoint(this IEndpointRouteBuilder app)
     {
         app.MapPost("/login", static async (
@@ -37,20 +39,22 @@ public static class LoginEndpoint
                 ? await userManager.FindByEmailAsync(trimmedIdentifier)
                 : await userManager.FindByNameAsync(trimmedIdentifier);
 
-            // If the user is not found, perform timing-attack mitigation
+            // If the user is not found
             if (user is null)
-                return Results.Unauthorized();
+                return InvalidCredentials();
 
             // Check the password
             var result = await signInManager.CheckPasswordSignInAsync(
                 user, request.Password, lockoutOnFailure: true);
 
-            // If the password is incorrect, return 401
+            // If authentication fails, return 401
             if (!result.Succeeded)
-                return Results.Unauthorized();
+            {
+                return InvalidCredentials();
+            }
 
             var (token, expiresAt) = await sessionService.CreateAsync(user, userAgent);
             return Results.Ok(new LoginResponse(token, expiresAt));
-        });
+        }).RequireRateLimiting("auth");
     }
 }
