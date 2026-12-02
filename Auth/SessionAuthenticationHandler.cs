@@ -23,7 +23,7 @@ namespace Demeter.Server.Auth
                 return AuthenticateResult.NoResult();
 
             var token = header["Bearer ".Length..].Trim();
-            if (token.Length is 0 or > 64) // real tokens shoudl be 43 chars
+            if (token.Length is not 43) // 43 characters
                 return AuthenticateResult.Fail("Invalid token length.");
 
             var session = await sessions.ValidateAsync(token, Context.RequestAborted);

@@ -4,8 +4,9 @@ using Demeter.Server.Endpoints;
 using Demeter.Server.Models;
 using Demeter.Server.Services;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.RateLimiting;
 
@@ -59,6 +60,9 @@ builder.Services.AddRateLimiter(options =>
 
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IEmailSender, ConsoleEmailSender>();
+builder.Services.AddHostedService<SessionCleanupService>();
+builder.Services.AddDataProtection().PersistKeysToDbContext<DemeterDbContext>();
 
 var app = builder.Build();
 
@@ -71,5 +75,7 @@ app.MapLoginEndpoint();
 app.MapRegisterEndpoint();
 app.MapLogoutEndpoints();
 app.MapUserEndpoints();
+app.MapSessionsEndpoint();
+app.MapEmailEndpoints();
 
 app.Run();

@@ -1,5 +1,5 @@
 ﻿namespace Demeter.Server.Contracts;
-public class MiscDtos
+public class ApiResults
 {
     public record Response(string ErrorCode, string ErrorMessage);
 

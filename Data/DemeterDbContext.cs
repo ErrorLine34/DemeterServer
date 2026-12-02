@@ -1,16 +1,18 @@
-﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Demeter.Server.Models;
 
 namespace Demeter.Server.Data
 {
-    public class DemeterDbContext : IdentityDbContext<DemeterUser>
+    public class DemeterDbContext : IdentityDbContext<DemeterUser>, IDataProtectionKeyContext
     {
         public DemeterDbContext(DbContextOptions<DemeterDbContext> options) :
             base(options)
         { }
 
         public DbSet<UserSession> UserSessions { get; set; } = null!;
+        public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder builder)
         {

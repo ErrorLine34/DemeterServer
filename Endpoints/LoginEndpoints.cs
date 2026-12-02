@@ -6,7 +6,7 @@ using static Demeter.Server.Contracts.ApiResults;
 
 namespace Demeter.Server.Endpoints;
 
-public static class LoginEndpoint
+public static class LoginEndpoints
 {
 
     public static void MapLoginEndpoint(this IEndpointRouteBuilder app)
