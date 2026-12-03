@@ -2,7 +2,6 @@ using Demeter.Server.Contracts;
 using Demeter.Server.Models;
 using Demeter.Server.Services;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace Demeter.Server.Endpoints;
@@ -12,9 +11,10 @@ public static class RegisterEndpoints
     public static void MapRegisterEndpoint(this IEndpointRouteBuilder app)
     {
         app.MapPost("/register", async (
+            HttpContext context,
             UserManager<DemeterUser> userManager,
             RegisterRequest request,
-            IEmailSender emailSender,
+            AccountEmails accountEmails,
             ILogger<DemeterUser> logger) =>
         {
             var user = new DemeterUser
@@ -28,11 +28,8 @@ public static class RegisterEndpoints
 
             if (result.Succeeded)
             {
-                // Generate email confirmation token, and send the email with it
-                var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
-                // send email with token via the injected email sender
-                var emailBody = $"Your email confirmation token is: {token}";
-                await emailSender.SendEmailAsync(user.Email!, "Email Confirmation", emailBody);
+                await TrySendConfirmationAsync(
+                    accountEmails, user, AccountEmails.ServerBaseUrl(context.Request), logger);
 
                 return Results.StatusCode(StatusCodes.Status201Created);
             }
@@ -51,7 +48,7 @@ public static class RegisterEndpoints
                 }
 
                 if (!fieldErrors.TryGetValue(field, out var messages))
-                    fieldErrors[field] = messages = new List<string>();
+                    fieldErrors[field] = messages = [];
 
                 messages.Add(error.Description);
             }
@@ -63,6 +60,20 @@ public static class RegisterEndpoints
                 fieldErrors.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray()));
 
         }).RequireRateLimiting("auth");
+    }
+
+    // The account already exists at this point so a failed email wont turn into a failed signup
+    private static async Task TrySendConfirmationAsync(
+        AccountEmails accountEmails, DemeterUser user, string serverBaseUrl, ILogger logger)
+    {
+        try
+        {
+            await accountEmails.SendConfirmationAsync(user, serverBaseUrl);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Could not send the confirmation email to user {UserId}.", user.Id);
+        }
     }
 
     // Identifies Duplicates, and reports even under the default Identity error messages

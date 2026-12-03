@@ -106,7 +106,7 @@ public class SessionService(DemeterDbContext dbContext, TimeProvider timeProvide
 
         return await dbContext.UserSessions
             .AsNoTracking()
-            .Where(s => s.UserId == userId && s.RevokedAt == null && s.ExpiresAt > now)
+            .Where(s => s.UserId == userId && s.RevokedAt == null && s.ExpiresAt > now && s.LastSeenAt > now - IdleTimeout)
             .OrderByDescending(s => s.LastSeenAt)
             .Select(s => new SessionInfo(s.Id, s.UserAgent, s.CreatedAt, s.LastSeenAt))
             .ToListAsync(ct);

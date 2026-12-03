@@ -39,7 +39,8 @@ builder.Services.AddIdentityCore<DemeterUser>(options =>
     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
 })
     .AddEntityFrameworkStores<DemeterDbContext>()
-    .AddSignInManager();
+    .AddSignInManager()
+    .AddDefaultTokenProviders();
 
 // Rate limiter for login and register
 builder.Services.AddRateLimiter(options =>

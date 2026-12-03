@@ -19,7 +19,7 @@ public static class LoginEndpoints
             SessionService sessionService) =>
         {
 
-            var userAgent = context.Request.Headers["User-Agent"].ToString();
+            var userAgent = context.Request.Headers.UserAgent.ToString();
             if (string.IsNullOrWhiteSpace(userAgent))
             {
                 userAgent = "Unknown";
@@ -28,7 +28,7 @@ public static class LoginEndpoints
             // Keep the value within the column limit so the insert cannot fail
             if (userAgent.Length > UserSession.UserAgentMaxLength)
             {
-                userAgent = userAgent.Substring(0, UserSession.UserAgentMaxLength);
+                userAgent = userAgent[..UserSession.UserAgentMaxLength];
             }
 
             // Trim the identifier to prevent whitespace-related issues

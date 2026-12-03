@@ -12,9 +12,11 @@ namespace Demeter.Server.Auth
         UrlEncoder encoder,
         SessionService sessions) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
     {
-
         public const string SchemeName = "Session";
         public const string SessionIdClaim = "sid";
+
+        // "true" when the user has confirmed their email. The "ConfirmedEmail" policy checks this claim.
+        public const string EmailVerifiedClaim = "email_verified";
 
         protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
         {
@@ -23,7 +25,7 @@ namespace Demeter.Server.Auth
                 return AuthenticateResult.NoResult();
 
             var token = header["Bearer ".Length..].Trim();
-            if (token.Length is not 43) // 43 characters
+            if (token.Length is not 43) // a real token is always 43 characters
                 return AuthenticateResult.Fail("Invalid token length.");
 
             var session = await sessions.ValidateAsync(token, Context.RequestAborted);
@@ -32,17 +34,16 @@ namespace Demeter.Server.Auth
 
             var identity = new ClaimsIdentity(
                 [
-
                     new Claim(ClaimTypes.NameIdentifier, session.UserId),
                     new Claim(ClaimTypes.Name, session.User.UserName ?? ""),
                     new Claim(SessionIdClaim, session.Id.ToString()),
-    
+
+                    // Read from the database on every request, so confirming an email works immediately.
+                    new Claim(EmailVerifiedClaim, session.User.EmailConfirmed ? "true" : "false"),
                 ], SchemeName);
 
             var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName);
             return AuthenticateResult.Success(ticket);
-
         }
-
     }
 }

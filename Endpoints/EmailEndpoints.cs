@@ -1,8 +1,10 @@
 using Demeter.Server.Auth;
+using Demeter.Server.Contracts;
 using Demeter.Server.Models;
 using Demeter.Server.Services;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Identity.UI.Services;
+using Microsoft.AspNetCore.Identity.Data;
+using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 
 namespace Demeter.Server.Endpoints
@@ -11,114 +13,163 @@ namespace Demeter.Server.Endpoints
     {
         public static void MapEmailEndpoints(this IEndpointRouteBuilder app)
         {
-            app.MapPost("/email/confirmation", SendEmailConfirmation).RequireAuthorization();
-            app.MapPost("/email/reset-password", SendPasswordResetEmail).RequireAuthorization();
-            app.MapPost("/email/verify", SendEmailVerification).RequireAuthorization();
+            // Logged in user asks for a new confirmation email.
+            app.MapPost("/email/confirmation", ResendConfirmation)
+                .RequireAuthorization()
+                .RequireRateLimiting("auth");
+
+            // The link in the confirmation email. The server checks the token, then redirects to the client.
+            app.MapGet("/email/confirm", ConfirmEmail)
+                .RequireRateLimiting("auth");
+
+            // Someone who forgot their password asks for a reset email. Not logged in.
+            app.MapPost("/email/forgot-password", ForgotPassword)
+                .RequireRateLimiting("auth");
+
+            // The reset form posts here. The token in the emailed link is the proof, so no login is needed.
+            app.MapPost("/email/reset-password", ResetPassword)
+                .RequireRateLimiting("auth");
         }
 
-        private static async Task<IResult> SendEmailConfirmation(
+        private static async Task<IResult> ResendConfirmation(
             ClaimsPrincipal principal,
-            UserManager<DemeterUser> userManager,
-            IEmailSender emailSender,
             HttpContext httpContext,
-            ILogger logger)
+            UserManager<DemeterUser> userManager,
+            AccountEmails accountEmails,
+            ILogger<DemeterUser> logger)
         {
             var userId = principal.GetUserId();
             if (userId is null)
             {
-                logger.LogError("SendEmailConfirmation called without a user id claim.");
+                logger.LogError("ResendConfirmation called without a user id claim.");
                 return Results.Problem("Session information is missing.", statusCode: 500);
             }
 
             var user = await userManager.FindByIdAsync(userId);
             if (user is null)
             {
-                logger.LogError("SendEmailConfirmation called with invalid user id: {UserId}", userId);
-                return Results.Problem("User not found.", statusCode: 404);
+                logger.LogError("ResendConfirmation called with unknown user id: {UserId}", userId);
+                return Results.NotFound(new ApiResults.Response("UserNotFound", "User not found."));
             }
 
-            // Generate a confirmation token and construct a secure callback URL
-            var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
-            var callbackUrl = BuildCallbackUrl(httpContext, "confirm-email", userId, token);
-            var emailBody = $"Please confirm your email by clicking this link: {callbackUrl}";
-            await emailSender.SendEmailAsync(user.Email!, "Email Confirmation", emailBody);
+            if (user.EmailConfirmed)
+                return Results.Ok(new { Message = "Your email is already confirmed." });
+
+            try
+            {
+                await accountEmails.SendConfirmationAsync(user, AccountEmails.ServerBaseUrl(httpContext.Request));
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Could not send the confirmation email to user {UserId}.", userId);
+                return Results.Problem("The email could not be sent. Try again later.", statusCode: 503);
+            }
+
             return Results.Ok(new { Message = "Confirmation email sent." });
         }
 
-        private static async Task<IResult> SendPasswordResetEmail(
-            ClaimsPrincipal principal,
+        private static async Task<IResult> ConfirmEmail(
+            [FromQuery] string? userId,
+            [FromQuery] string? token,
             UserManager<DemeterUser> userManager,
-            IEmailSender emailSender,
-            HttpContext httpContext,
-            ILogger logger)
+            AccountEmails accountEmails,
+            ILogger<DemeterUser> logger)
         {
-            var userId = principal.GetUserId();
-            if (userId is null)
+            // A missing value, an unknown user and a bad token all look the same to the person clicking the link.
+            if (string.IsNullOrEmpty(userId) || string.IsNullOrEmpty(token))
             {
-                logger.LogWarning("SendPasswordResetEmail called without a user id claim.");
-                // Same response even if userId is null to avoid revealing whether the user exists
-                return Results.Ok(new { Message = "Password reset email sent." });
+                logger.LogWarning("ConfirmEmail called with a missing userId or token.");
+                return Results.Redirect(accountEmails.ConfirmationResultUrl(succeeded: false));
             }
 
             var user = await userManager.FindByIdAsync(userId);
             if (user is null)
             {
-                logger.LogWarning("SendPasswordResetEmail called with invalid user id: {UserId}", userId);
-                // Same response even if user is null to avoid revealing whether the user exists
-                return Results.Ok(new { Message = "Password reset email sent." });
+                logger.LogWarning("ConfirmEmail called with unknown user id: {UserId}", userId);
+                return Results.Redirect(accountEmails.ConfirmationResultUrl(succeeded: false));
             }
 
-            // Generate a password reset token and construct a secure callback URL
-            var token = await userManager.GeneratePasswordResetTokenAsync(user);
-            var callbackUrl = BuildCallbackUrl(httpContext, "reset-password", userId, token);
-            var emailBody = $"Please reset your password by clicking this link: {callbackUrl}";
-            await emailSender.SendEmailAsync(user.Email!, "Password Reset", emailBody);
-            return Results.Ok(new { Message = "Password reset email sent." });
+            if (user.EmailConfirmed)
+                return Results.Redirect(accountEmails.ConfirmationResultUrl(succeeded: true));
+
+            var result = await userManager.ConfirmEmailAsync(user, token);
+
+            if (!result.Succeeded)
+                logger.LogWarning("Email confirmation failed for user {UserId}: {Codes}",
+                    userId, string.Join(", ", result.Errors.Select(e => e.Code)));
+
+            return Results.Redirect(accountEmails.ConfirmationResultUrl(result.Succeeded));
         }
 
-        private static async Task<IResult> SendEmailVerification(
-            ClaimsPrincipal principal,
-            UserManager<DemeterUser> userManager,
-            IEmailSender emailSender,
-            HttpContext httpContext,
-            ILogger logger)
-        {
-            var userId = principal.GetUserId();
-            if (userId is null)
-            {
-                logger.LogError("SendEmailVerification called without a user id claim.");
-                return Results.Problem("Session information is missing.", statusCode: 500);
-            }
 
-            var user = await userManager.FindByIdAsync(userId);
+        private static async Task<IResult> ForgotPassword(
+            ForgottenPasswordRequest request,
+            UserManager<DemeterUser> userManager,
+            AccountEmails accountEmails,
+            ILogger<DemeterUser> logger)
+        {
+            var user = await userManager.FindByEmailAsync(request.Email.Trim());
+
             if (user is null)
             {
-                logger.LogError("SendEmailVerification called with invalid user id: {UserId}", userId);
-                return Results.Problem("User not found.", statusCode: 404);
+                logger.LogInformation("Password reset requested for an email with no account.");
+            }
+            else
+            {
+                try
+                {
+                    await accountEmails.SendPasswordResetAsync(user);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "Could not send the password reset email to user {UserId}.", user.Id);
+                }
             }
 
-            // Generate an email verification token and construct a secure callback URL
-            var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
-            var callbackUrl = BuildCallbackUrl(httpContext, "verify-email", userId, token);
-            var emailBody = $"Please verify your email by clicking this link: {callbackUrl}";
-            await emailSender.SendEmailAsync(user.Email!, "Email Verification", emailBody);
-            return Results.Ok(new { Message = "Verification email sent." });
+            // The same answer whether or not the account exists, so this cannot be used to find accounts.
+            return Results.Ok(new { Message = "If an account with that email exists, a reset link has been sent." });
         }
 
-        /// <summary>
-        /// Builds a secure callback URL for email confirmation/verification tokens.
-        /// The token is passed as a URL parameter and should be consumed by the client application.
-        /// </summary>
-        private static string BuildCallbackUrl(HttpContext httpContext, string action, string userId, string token)
+        private static async Task<IResult> ResetPassword(
+            Contracts.ResetPasswordRequest request,
+            UserManager<DemeterUser> userManager,
+            SessionService sessions,
+            ILogger<DemeterUser> logger)
         {
-            var request = httpContext.Request;
-            var baseUrl = $"{request.Scheme}://{request.Host}";
+            var user = await userManager.FindByIdAsync(request.UserId);
+            if (user is null)
+            {
+                logger.LogWarning("ResetPassword called with unknown user id: {UserId}", request.UserId);
+                return InvalidResetLink();
+            }
 
-            // URL-encode the token to handle special characters safely
-            var encodedToken = System.Web.HttpUtility.UrlEncode(token);
+            var result = await userManager.ResetPasswordAsync(user, request.Token, request.NewPassword);
 
-            // Construct the callback URL pointing to the client application
-            return $"{baseUrl}/auth/callback?action={action}&userId={userId}&token={encodedToken}";
+            if (result.Succeeded)
+            {
+                // Anyone who was logged in with the old password is logged out.
+                var revoked = await sessions.RevokeAllAsync(user.Id);
+                logger.LogInformation("Password reset for user {UserId}. Revoked {Count} sessions.", user.Id, revoked);
+                return Results.NoContent();
+            }
+
+            // A password that breaks the rules is shown to the person, so they can pick another one.
+            var passwordErrors = result.Errors
+                .Where(e => e.Code.StartsWith("Password", StringComparison.Ordinal))
+                .Select(e => e.Description)
+                .ToArray();
+
+            if (passwordErrors.Length > 0)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["Password"] = passwordErrors });
+
+            logger.LogWarning("Password reset rejected for user {UserId}: {Codes}",
+                user.Id, string.Join(", ", result.Errors.Select(e => e.Code)));
+            return InvalidResetLink();
         }
+
+        private static IResult InvalidResetLink() =>
+            Results.BadRequest(new ApiResults.Response(
+                "InvalidResetLink",
+                "This reset link is invalid or has expired."));
     }
 }
