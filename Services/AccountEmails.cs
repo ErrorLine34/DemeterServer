@@ -1,4 +1,5 @@
 ﻿using Demeter.Server.Models;
+using Demeter.Server.secrets;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using System.Net;
@@ -8,14 +9,10 @@ namespace Demeter.Server.Services
     // Builds and sends the emails an account can receive
     public class AccountEmails(
         UserManager<DemeterUser> userManager,
-        IEmailSender emailSender,
-        IConfiguration configuration)
+        IEmailSender emailSender)
     {
         // The address of the client app
-        private string ClientBaseUrl =>
-            (configuration["Client:BaseUrl"]
-                ?? throw new InvalidOperationException("Set Client:BaseUrl (user secrets or environment variable)."))
-            .TrimEnd('/');
+        private static string ClientBaseUrl => ClientKeys.BASE_URL.TrimEnd('/');
 
         public static string ServerBaseUrl(HttpRequest request) =>
             $"{request.Scheme}://{request.Host}";

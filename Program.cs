@@ -3,6 +3,7 @@ using Demeter.Server.Data;
 using Demeter.Server.Endpoints;
 using Demeter.Server.Models;
 using Demeter.Server.Services;
+using Demeter.Server.Services.Email;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -60,8 +61,11 @@ builder.Services.AddRateLimiter(options =>
 });
 
 builder.Services.AddScoped<SessionService>();
+builder.Services.AddScoped<AccountEmails, AccountEmails>();
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<IEmailSender, ConsoleEmailSender>();
+
+// SMTP settings (host, login, sender) come from .secrets/EmailKeys.cs
+builder.Services.AddEmailSender(builder.Environment);
 builder.Services.AddHostedService<SessionCleanupService>();
 builder.Services.AddDataProtection().PersistKeysToDbContext<DemeterDbContext>();
 
