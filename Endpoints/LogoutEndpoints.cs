@@ -28,7 +28,7 @@ namespace Demeter.Server.Endpoints
                 return Results.Problem("Session information is missing.", statusCode: 500);
             }
 
-            var revoked = await sessions.RevokeAsync(sessionId.Value, userId);
+            var revoked = await sessions.RevokeAsync(sessionId.Value, userId.Value);
 
             if (!revoked)
                 logger.LogWarning("Logout: session {SessionId} was already revoked or not found.", sessionId);
@@ -50,7 +50,7 @@ namespace Demeter.Server.Endpoints
                 return Results.Problem("Session information is missing.", statusCode: 500);
             }
 
-            var count = await sessions.RevokeAllAsync(userId);
+            var count = await sessions.RevokeAllAsync(userId.Value);
             logger.LogInformation("Logout-all: revoked {Count} sessions for user {UserId}.", count, userId);
 
             return Results.NoContent();

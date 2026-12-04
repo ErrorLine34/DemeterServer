@@ -25,7 +25,7 @@ namespace Demeter.Server.Endpoints
                 logger.LogError("GetSessions called without a user id claim.");
                 return Results.Problem("Session information is missing.", statusCode: 500);
             }
-            var userSessions = await sessions.ListAsync(userId, httpContext.RequestAborted);
+            var userSessions = await sessions.ListAsync(userId.Value, httpContext.RequestAborted);
             return Results.Ok(userSessions);
         }
 
@@ -41,7 +41,7 @@ namespace Demeter.Server.Endpoints
                 logger.LogError("RevokeSession called without a user id claim.");
                 return Results.Problem("Session information is missing.", statusCode: 500);
             }
-            var revoked = await sessions.RevokeAsync(sessionId, userId);
+            var revoked = await sessions.RevokeAsync(sessionId, userId.Value);
             if (!revoked)
                 logger.LogWarning("RevokeSession: session {SessionId} was already revoked or not found.", sessionId);
             return Results.NoContent();

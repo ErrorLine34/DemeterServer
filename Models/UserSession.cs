@@ -12,7 +12,7 @@ namespace Demeter.Server.Models
         public Guid Id { get; set; }
 
         [Required]
-        public string UserId { get; set; } = null!;
+        public Guid UserId { get; set; }
 
         [ForeignKey(nameof(UserId))]
         public DemeterUser User { get; set; } = null!;

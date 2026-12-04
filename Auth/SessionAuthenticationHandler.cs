@@ -34,7 +34,7 @@ namespace Demeter.Server.Auth
 
             var identity = new ClaimsIdentity(
                 [
-                    new Claim(ClaimTypes.NameIdentifier, session.UserId),
+                    new Claim(ClaimTypes.NameIdentifier, session.UserId.ToString()),
                     new Claim(ClaimTypes.Name, session.User.UserName ?? ""),
                     new Claim(SessionIdClaim, session.Id.ToString()),
 

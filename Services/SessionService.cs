@@ -77,7 +77,7 @@ public class SessionService(DemeterDbContext dbContext, TimeProvider timeProvide
         session.LastSeenAt = now;
         await dbContext.SaveChangesAsync(ct);
     }
-    public async Task<bool> RevokeAsync(Guid sessionId, string userId, CancellationToken ct = default)
+    public async Task<bool> RevokeAsync(Guid sessionId, Guid userId, CancellationToken ct = default)
     {
         var now = timeProvider.GetUtcNow();
 
@@ -89,7 +89,7 @@ public class SessionService(DemeterDbContext dbContext, TimeProvider timeProvide
     }
 
     public async Task<int> RevokeAllAsync(
-        string userId,
+        Guid userId,
         Guid? exceptSessionId = null,
         CancellationToken ct = default)
     {
@@ -100,7 +100,7 @@ public class SessionService(DemeterDbContext dbContext, TimeProvider timeProvide
             .ExecuteUpdateAsync(u => u.SetProperty(s => s.RevokedAt, now), ct);
     }
 
-    public async Task<List<SessionInfo>> ListAsync(string userId, CancellationToken ct = default)
+    public async Task<List<SessionInfo>> ListAsync(Guid userId, CancellationToken ct = default)
     {
         var now = timeProvider.GetUtcNow();
 

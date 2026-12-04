@@ -26,7 +26,7 @@ namespace Demeter.Server.Services
             var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
 
             var link = $"{serverBaseUrl}/email/confirm"
-                + $"?userId={Uri.EscapeDataString(user.Id)}"
+                + $"?userId={Uri.EscapeDataString(user.Id.ToString())}"
                 + $"&token={Uri.EscapeDataString(token)}";
 
             var body = BuildBody("Please confirm your email address.", "Confirm email", link);
@@ -39,7 +39,7 @@ namespace Demeter.Server.Services
 
             // This link opens a form in the client
             var link = $"{ClientBaseUrl}/reset-password"
-                + $"?userId={Uri.EscapeDataString(user.Id)}"
+                + $"?userId={Uri.EscapeDataString(user.Id.ToString())}"
                 + $"&token={Uri.EscapeDataString(token)}";
 
             var body = BuildBody("You asked to reset your password.", "Choose a new password", link);

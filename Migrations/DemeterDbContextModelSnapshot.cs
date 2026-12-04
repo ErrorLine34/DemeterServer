@@ -24,8 +24,9 @@ namespace Demeter.Server.Migrations
 
             modelBuilder.Entity("Demeter.Server.Models.DemeterUser", b =>
                 {
-                    b.Property<string>("Id")
-                        .HasColumnType("text");
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
 
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("integer");
@@ -80,7 +81,6 @@ namespace Demeter.Server.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("NormalizedEmail")
-                        .IsUnique()
                         .HasDatabaseName("EmailIndex");
 
                     b.HasIndex("NormalizedUserName")
@@ -88,6 +88,68 @@ namespace Demeter.Server.Migrations
                         .HasDatabaseName("UserNameIndex");
 
                     b.ToTable("AspNetUsers", (string)null);
+                });
+
+            modelBuilder.Entity("Demeter.Server.Models.Recipe", b =>
+                {
+                    b.Property<Guid>("RecipeId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<bool>("IsPublic")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("LineageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("OriginRecipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("RecipeId");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("LineageId");
+
+                    b.ToTable("Recipes");
+                });
+
+            modelBuilder.Entity("Demeter.Server.Models.RecipeDependency", b =>
+                {
+                    b.Property<Guid>("DependentRecipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequiredRecipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("DependentRecipeId", "RequiredRecipeId");
+
+                    b.HasIndex("RequiredRecipeId");
+
+                    b.ToTable("RecipeDependency");
                 });
 
             modelBuilder.Entity("Demeter.Server.Models.UserSession", b =>
@@ -114,23 +176,16 @@ namespace Demeter.Server.Migrations
 
                     b.Property<string>("UserAgent")
                         .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)");
-
-                    b.Property<string>("UserId")
-                        .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ExpiresAt");
-
-                    b.HasIndex("HashedToken")
-                        .IsUnique();
-
                     b.HasIndex("UserId");
 
-                    b.ToTable("UserSessions", (string)null);
+                    b.ToTable("UserSessions");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
@@ -149,13 +204,14 @@ namespace Demeter.Server.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("DataProtectionKeys", (string)null);
+                    b.ToTable("DataProtectionKeys");
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
                 {
-                    b.Property<string>("Id")
-                        .HasColumnType("text");
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
@@ -178,7 +234,7 @@ namespace Demeter.Server.Migrations
                     b.ToTable("AspNetRoles", (string)null);
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -192,9 +248,8 @@ namespace Demeter.Server.Migrations
                     b.Property<string>("ClaimValue")
                         .HasColumnType("text");
 
-                    b.Property<string>("RoleId")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
@@ -203,7 +258,7 @@ namespace Demeter.Server.Migrations
                     b.ToTable("AspNetRoleClaims", (string)null);
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -217,9 +272,8 @@ namespace Demeter.Server.Migrations
                     b.Property<string>("ClaimValue")
                         .HasColumnType("text");
 
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
@@ -228,7 +282,7 @@ namespace Demeter.Server.Migrations
                     b.ToTable("AspNetUserClaims", (string)null);
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
                 {
                     b.Property<string>("LoginProvider")
                         .HasColumnType("text");
@@ -239,9 +293,8 @@ namespace Demeter.Server.Migrations
                     b.Property<string>("ProviderDisplayName")
                         .HasColumnType("text");
 
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
 
                     b.HasKey("LoginProvider", "ProviderKey");
 
@@ -250,13 +303,13 @@ namespace Demeter.Server.Migrations
                     b.ToTable("AspNetUserLogins", (string)null);
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<string>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
                 {
-                    b.Property<string>("UserId")
-                        .HasColumnType("text");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
 
-                    b.Property<string>("RoleId")
-                        .HasColumnType("text");
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid");
 
                     b.HasKey("UserId", "RoleId");
 
@@ -265,10 +318,10 @@ namespace Demeter.Server.Migrations
                     b.ToTable("AspNetUserRoles", (string)null);
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
                 {
-                    b.Property<string>("UserId")
-                        .HasColumnType("text");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("LoginProvider")
                         .HasColumnType("text");
@@ -284,6 +337,172 @@ namespace Demeter.Server.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Demeter.Server.Models.Recipe", b =>
+                {
+                    b.HasOne("Demeter.Server.Models.DemeterUser", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsMany("Demeter.Server.Models.Ingredient", "Ingredients", b1 =>
+                        {
+                            b1.Property<Guid>("RecipeId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<string>("Name")
+                                .IsRequired()
+                                .HasMaxLength(100);
+
+                            b1.Property<string>("Notes")
+                                .HasMaxLength(1000);
+
+                            b1.HasKey("RecipeId", "__synthesizedOrdinal");
+
+                            b1.ToTable("Recipes");
+
+                            b1
+                                .ToJson("Ingredients")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RecipeId");
+
+                            b1.OwnsOne("Demeter.Server.Models.Measure", "Measure", b2 =>
+                                {
+                                    b2.Property<Guid>("IngredientRecipeId");
+
+                                    b2.Property<int>("Ingredient__synthesizedOrdinal");
+
+                                    b2.Property<double>("Amount");
+
+                                    b2.Property<string>("Unit");
+
+                                    b2.HasKey("IngredientRecipeId", "Ingredient__synthesizedOrdinal");
+
+                                    b2.ToTable("Recipes");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("IngredientRecipeId", "Ingredient__synthesizedOrdinal");
+                                });
+
+                            b1.Navigation("Measure");
+                        });
+
+                    b.OwnsMany("Demeter.Server.Models.Step", "Steps", b1 =>
+                        {
+                            b1.Property<Guid>("RecipeId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<int?>("DurationMinutes");
+
+                            b1.Property<double?>("Temperature");
+
+                            b1.Property<string>("TemperatureUnit");
+
+                            b1.Property<string>("Text")
+                                .IsRequired();
+
+                            b1.HasKey("RecipeId", "__synthesizedOrdinal");
+
+                            b1.ToTable("Recipes");
+
+                            b1
+                                .ToJson("Steps")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RecipeId");
+                        });
+
+                    b.OwnsOne("Demeter.Server.Models.Yield", "Yield", b1 =>
+                        {
+                            b1.Property<Guid>("RecipeId");
+
+                            b1.Property<string>("Kind")
+                                .IsRequired();
+
+                            b1.HasKey("RecipeId");
+
+                            b1.ToTable("Recipes");
+
+                            b1
+                                .ToJson("Yield")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RecipeId");
+
+                            b1.OwnsOne("Demeter.Server.Models.Measure", "Measure", b2 =>
+                                {
+                                    b2.Property<Guid>("YieldRecipeId");
+
+                                    b2.Property<double>("Amount");
+
+                                    b2.Property<string>("Unit");
+
+                                    b2.HasKey("YieldRecipeId");
+
+                                    b2.ToTable("Recipes");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("YieldRecipeId");
+                                });
+
+                            b1.Navigation("Measure")
+                                .IsRequired();
+                        });
+
+                    b.Navigation("Ingredients");
+
+                    b.Navigation("Steps");
+
+                    b.Navigation("Yield");
+                });
+
+            modelBuilder.Entity("Demeter.Server.Models.RecipeDependency", b =>
+                {
+                    b.HasOne("Demeter.Server.Models.Recipe", null)
+                        .WithMany("Dependencies")
+                        .HasForeignKey("DependentRecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Demeter.Server.Models.Recipe", null)
+                        .WithMany()
+                        .HasForeignKey("RequiredRecipeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("Demeter.Server.Models.Measure", "Measure", b1 =>
+                        {
+                            b1.Property<Guid>("RecipeDependencyDependentRecipeId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<Guid>("RecipeDependencyRequiredRecipeId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<double>("Amount")
+                                .HasColumnType("double precision");
+
+                            b1.Property<string>("Unit")
+                                .HasColumnType("text");
+
+                            b1.HasKey("RecipeDependencyDependentRecipeId", "RecipeDependencyRequiredRecipeId");
+
+                            b1.ToTable("RecipeDependency");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RecipeDependencyDependentRecipeId", "RecipeDependencyRequiredRecipeId");
+                        });
+
+                    b.Navigation("Measure");
+                });
+
             modelBuilder.Entity("Demeter.Server.Models.UserSession", b =>
                 {
                     b.HasOne("Demeter.Server.Models.DemeterUser", "User")
@@ -295,16 +514,16 @@ namespace Demeter.Server.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
                         .WithMany()
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
                 {
                     b.HasOne("Demeter.Server.Models.DemeterUser", null)
                         .WithMany()
@@ -313,7 +532,7 @@ namespace Demeter.Server.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
                 {
                     b.HasOne("Demeter.Server.Models.DemeterUser", null)
                         .WithMany()
@@ -322,9 +541,9 @@ namespace Demeter.Server.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<string>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
                         .WithMany()
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -337,13 +556,18 @@ namespace Demeter.Server.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
                 {
                     b.HasOne("Demeter.Server.Models.DemeterUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Demeter.Server.Models.Recipe", b =>
+                {
+                    b.Navigation("Dependencies");
                 });
 #pragma warning restore 612, 618
         }

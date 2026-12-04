@@ -2,7 +2,7 @@
 
 namespace Demeter.Server.Models
 {
-    public class DemeterUser : IdentityUser
+    public class DemeterUser : IdentityUser<Guid>
     {
         public String? DisplayName { get; set; }
     }

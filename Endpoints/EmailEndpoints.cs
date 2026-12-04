@@ -45,7 +45,7 @@ namespace Demeter.Server.Endpoints
                 return Results.Problem("Session information is missing.", statusCode: 500);
             }
 
-            var user = await userManager.FindByIdAsync(userId);
+            var user = await userManager.FindByIdAsync(userId.Value.ToString());
             if (user is null)
             {
                 logger.LogError("ResendConfirmation called with unknown user id: {UserId}", userId);
